@@ -11,25 +11,50 @@ include(cmake/GameOptions.cmake)
 include(cmake/BakedAssets.cmake)
 
 
+# SDL2 shell for SDL2-only platforms such as PortMaster handhelds. It covers
+# the standalone games (MINO_STANDALONE_GAME); the iOX launcher needs SDL3.
+option(MINO_SDL2 "Build the standalone game shell on SDL2 instead of SDL3" OFF)
+include(CMakeDependentOption)
+cmake_dependent_option(MINO_GLES2 "Fall back to an OpenGL ES 2.0 context when ES 3 is unavailable"
+    ON "MINO_SDL2" OFF)
+if(MINO_SDL2)
+    if(NOT MINO_STANDALONE_GAME)
+        message(FATAL_ERROR "MINO_SDL2 builds the standalone games only: set MINO_STANDALONE_GAME")
+    endif()
+    include(cmake/SDL2.cmake)
+    set(MINO_SDL_TARGET mino_sdl)
+else()
+    set(MINO_SDL_TARGET SDL3::SDL3)
+endif()
+
 # SDL3: a source checkout (-DSDL3_SOURCE_DIR=..., or third_party/SDL3 if
 # present), else an installed package.
-if(NOT SDL3_SOURCE_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/SDL3/CMakeLists.txt")
-    set(SDL3_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/SDL3")
-endif()
-if(SDL3_SOURCE_DIR)
-    file(TO_CMAKE_PATH "${SDL3_SOURCE_DIR}" SDL3_SOURCE_DIR)
-    set(SDL_TESTS OFF CACHE BOOL "" FORCE)
-    set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
-    add_subdirectory(${SDL3_SOURCE_DIR} SDL3 EXCLUDE_FROM_ALL)
+if(MINO_SDL2)
+    # SDL2 was set up by cmake/SDL2.cmake above.
 else()
-    find_package(SDL3 REQUIRED CONFIG)
+    if(NOT SDL3_SOURCE_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/SDL3/CMakeLists.txt")
+        set(SDL3_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/SDL3")
+    endif()
+    if(SDL3_SOURCE_DIR)
+        file(TO_CMAKE_PATH "${SDL3_SOURCE_DIR}" SDL3_SOURCE_DIR)
+        set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+        set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+        add_subdirectory(${SDL3_SOURCE_DIR} SDL3 EXCLUDE_FROM_ALL)
+    else()
+        find_package(SDL3 REQUIRED CONFIG)
+    endif()
 endif()
 if(MINO_DESKTOP_PACKAGE)
     include(cmake/DesktopPackage.cmake)
 endif()
 
 # ---- third party -----------------------------------------------------------
-add_library(mino_glad STATIC third_party/glad/src/gl.c)
+if(MINO_GLES2)
+    add_library(mino_glad STATIC platform/sdl2/glad_es2.c)
+    target_compile_definitions(mino_glad PUBLIC MINO_GLES2)
+else()
+    add_library(mino_glad STATIC third_party/glad/src/gl.c)
+endif()
 target_include_directories(mino_glad PUBLIC third_party/glad/include)
 
 add_library(mino_miniz STATIC

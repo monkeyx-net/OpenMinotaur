@@ -1,4 +1,5 @@
 #include "neon/render_device.h"
+#include "neon/gl_caps.h"
 #include <glad/gl.h>
 #include <algorithm>
 
@@ -44,12 +45,13 @@ bool NeonDevice::checkpointGraphics() {
                 glGetUniformfv(programs_[p].id, programs_[p].loc[u], uniformValues_[slot].data());
                 uniformSaved_[slot] = true;
             }
-    GLint read = 0, drawFramebuffer = 0, pack = 0, pbo = 0;
-    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFramebuffer);
+    GLint pack = 0, pbo = 0;
+    const auto framebuffers = gl::FramebufferBinding::current();
     glGetIntegerv(GL_PACK_ALIGNMENT, &pack);
-    glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &pbo);
-    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    if (gl::caps().gl3) { // ES 2.0 has no pixel buffer objects.
+        glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &pbo);
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    }
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     if (unit0Texture_) {
         GLint active = 0, bound = 0, s = 0, t = 0;
@@ -84,11 +86,11 @@ bool NeonDevice::checkpointGraphics() {
         capture(rts_[i].tex, rts_[i].pixelW, rts_[i].pixelH, targetPixels_[i]);
     for (int i = 0; i < kMaxLiterals; ++i)
         capture(literals_[i].name, literals_[i].width, literals_[i].height, literalPixels_[i]);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, unsigned(read));
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, unsigned(drawFramebuffer));
+    framebuffers.restore();
     glDeleteFramebuffers(1, &fbo);
     glPixelStorei(GL_PACK_ALIGNMENT, pack);
-    glBindBuffer(GL_PIXEL_PACK_BUFFER, unsigned(pbo));
+    if (gl::caps().gl3)
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, unsigned(pbo));
     return ok;
 }
 void NeonDevice::abandonGraphics() {
@@ -143,7 +145,8 @@ bool NeonDevice::restoreGraphics() {
     glActiveTexture(GL_TEXTURE0);
     const auto files = literalFiles_;
     InitLiteralTextures(int(files.size()), files);
-    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    if (gl::caps().gl3)
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     for (int i = 0; i < kMaxLiterals; ++i)
         if (literals_[i].name && !literalPixels_[i].empty()) {

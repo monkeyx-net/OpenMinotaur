@@ -57,7 +57,21 @@
 
 using namespace mino;
 
+#ifdef MINO_GLES2
+// Also loads the framebuffer-object entry points ES 2.0 has in core.
+extern "C" int mino_gladLoadGLES2Compat(GLADloadfunc load);
+#endif
+
 namespace {
+
+int loadGLFunctions() {
+    const auto load = reinterpret_cast<GLADloadfunc>(SDL_GL_GetProcAddress);
+#ifdef MINO_GLES2
+    return mino_gladLoadGLES2Compat(load);
+#else
+    return gladLoadGL(load);
+#endif
+}
 
 struct App;
 
@@ -348,11 +362,11 @@ void startShellAudio(App &app, ShellAudio::Scene scene) {
 #endif
 
 bool createContext(App &app, bool preferES) {
-    auto attempt = [&](bool es) {
+    auto attempt = [&](bool es, int major = 3) {
         SDL_GL_ResetAttributes();
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
                             es ? SDL_GL_CONTEXT_PROFILE_ES : SDL_GL_CONTEXT_PROFILE_CORE);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, major);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, es ? 0 : 3);
         SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
         SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
@@ -361,9 +375,22 @@ bool createContext(App &app, bool preferES) {
             app.glES = es;
         return app.gl != nullptr;
     };
-    if (attempt(preferES) || attempt(!preferES)) {
+    bool created = attempt(preferES);
+#ifdef MINO_GLES2
+    // The games themselves only need OpenGL ES 2.0, which older handheld GPUs
+    // (e.g. Mali-400/450) top out at. An ES preference tries it before desktop GL.
+    if (!created && preferES)
+        created = attempt(true, 2);
+#endif
+    if (!created)
+        created = attempt(!preferES);
+#ifdef MINO_GLES2
+    if (!created)
+        created = attempt(true, 2);
+#endif
+    if (created) {
         SDL_GL_MakeCurrent(app.window, app.gl);
-        if (!gladLoadGL(reinterpret_cast<GLADloadfunc>(SDL_GL_GetProcAddress))) {
+        if (!loadGLFunctions()) {
             SDL_Log("failed to load GL functions");
             return false;
         }
@@ -864,7 +891,7 @@ bool synchronizeGraphics(App &app) {
             app.quit = true;
             return false;
         };
-        if (!gladLoadGL(reinterpret_cast<GLADloadfunc>(SDL_GL_GetProcAddress)))
+        if (!loadGLFunctions())
             return failed();
         // Drop every stale name before allocating in the new namespace.
         neon::render::NeonDevice::abandonAllGraphics();

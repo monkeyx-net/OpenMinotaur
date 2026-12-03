@@ -1,4 +1,5 @@
 #include "neon/render_device.h"
+#include "neon/gl_caps.h"
 #include "render_shaders.h"
 
 #include <glad/gl.h>
@@ -408,8 +409,9 @@ bool NeonDevice::createFBO(RenderTarget &rt, int w, int h) {
     glBindTexture(GL_TEXTURE_2D, rt.tex);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    const GLint wrap = gl::safeWrap(GL_REPEAT, rt.pixelW, rt.pixelH);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, rt.pixelW, rt.pixelH, 0, GL_RGBA, GL_UNSIGNED_BYTE,
                  nullptr);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, rt.tex, 0);
@@ -594,6 +596,13 @@ void NeonDevice::bindSource(int stage, unsigned tex, unsigned wrapS, unsigned wr
     // Always texture unit 0, as in the original (see header).
     glBindTexture(GL_TEXTURE_2D, tex);
     unit0Texture_ = tex;
+    if (!gl::caps().npot) // Literals are padded to powers of two; targets are not.
+        for (const auto &rt : rts_)
+            if (rt.tex && rt.tex == tex) {
+                wrapS = unsigned(gl::safeWrap(GLint(wrapS), rt.pixelW, rt.pixelH));
+                wrapT = unsigned(gl::safeWrap(GLint(wrapT), rt.pixelW, rt.pixelH));
+                break;
+            }
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GLint(wrapS));
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GLint(wrapT));
     glUniform1i(programs_[currentProgram_].loc[U_Tex0 + stage], stage);

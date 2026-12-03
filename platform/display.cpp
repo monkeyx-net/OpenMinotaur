@@ -2,11 +2,18 @@
 
 #include <SDL3/SDL.h>
 #include <glad/gl.h>
+#include "neon/gl_caps.h"
 
 #include <algorithm>
 #include <cmath>
 
 namespace mino {
+
+// Desktop core profiles require a bound VAO; ES 2.0 has none.
+static void bindVertexArray(unsigned vao) {
+    if (neon::gl::caps().vertexArrays)
+        glBindVertexArray(vao);
+}
 
 // ----------------------------------------------------------- shaders ------
 // Written once in GLSL ES 1.00 style and passed through adaptShader(), the
@@ -192,6 +199,7 @@ unsigned Display::compile(const char *vs, const char *fs) {
 
 bool Display::init(bool glES) {
     es_ = glES;
+    const auto &caps = neon::gl::refreshGLCaps();
     // Direct CRT output can replace the RGB8 intermediate only when the window
     // has the same quantization and no automatic sRGB encoding. Other formats
     // retain the intermediate and ordinary presentation copy.
@@ -200,6 +208,8 @@ bool Display::init(bool glES) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     const unsigned attachment = es_ ? GL_BACK : GL_BACK_LEFT;
     int red = 0, green = 0, blue = 0, encoding = 0, type = 0;
+    // ES 2.0 cannot query the window framebuffer's attachments.
+    if (caps.gl3) {
     glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, attachment,
                                           GL_FRAMEBUFFER_ATTACHMENT_RED_SIZE, &red);
     glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, attachment,
@@ -210,6 +220,7 @@ bool Display::init(bool glES) {
                                           GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING, &encoding);
     glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, attachment,
                                           GL_FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE, &type);
+    }
     directCRT_ = red == 8 && green == 8 && blue == 8 && encoding == GL_LINEAR &&
                  type == GL_UNSIGNED_NORMALIZED;
     glBindFramebuffer(GL_FRAMEBUFFER, unsigned(previous));
@@ -229,8 +240,11 @@ bool Display::init(bool glES) {
 
     // Core profile requires a bound VAO; one shared VAO is enough because the
     // engine re-specifies its attribute pointers every draw, as on ES 2.
-    glGenVertexArrays(1, &vao_);
-    glBindVertexArray(vao_);
+    // ES 2.0 has no VAOs and needs none.
+    if (caps.vertexArrays) {
+        glGenVertexArrays(1, &vao_);
+        bindVertexArray(vao_);
+    }
 
     // Full-screen triangle strip: pos.xy, uv.xy (uv.y = 0 at bottom = FBO row 0).
     const float quad[] = {-1, -1, 0, 0, 1, -1, 1, 0, -1, 1, 0, 1, 1, 1, 1, 1};
@@ -255,7 +269,7 @@ void Display::shutdown() {
         glDeleteProgram(presentProg_);
     if (quadVbo_)
         glDeleteBuffers(1, &quadVbo_);
-    if (vao_)
+    if (vao_ && neon::gl::caps().vertexArrays)
         glDeleteVertexArrays(1, &vao_);
     presentProg_ = quadVbo_ = vao_ = 0;
     uTex_ = uTexSize_ = uOutSize_ = uSharp_ = uClockwise_ = -1;
@@ -287,16 +301,30 @@ void Display::createSurface(int w, int h) {
 
     glGenTextures(1, &colorTex_);
     glBindTexture(GL_TEXTURE_2D, colorTex_);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    // ES 2.0 accepts only unsized internal formats.
+    glTexImage2D(GL_TEXTURE_2D, 0, neon::gl::caps().gl3 ? GL_RGBA8 : GL_RGBA, w, h, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTex_, 0);
 
     glGenRenderbuffers(1, &depthRb_);
     glBindRenderbuffer(GL_RENDERBUFFER, depthRb_);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, w, h);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
-                              depthRb_);
+    const auto &caps = neon::gl::caps();
+    if (caps.gl3) {
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, w, h);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
+                                  depthRb_);
+    } else if (caps.packedDepthStencil) {
+        // GL_OES_packed_depth_stencil: one buffer, attached to both points.
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, w, h);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRb_);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
+                                  depthRb_);
+    } else {
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, w, h);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRb_);
+    }
 
     GLenum st = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     if (st != GL_FRAMEBUFFER_COMPLETE)
@@ -382,7 +410,7 @@ bool Display::configure(int windowW, int windowH, NativeFormat native, const Dis
 void Display::beginFrame() {
     glBindFramebuffer(GL_FRAMEBUFFER, surface_.framebuffer);
     glViewport(0, 0, surface_.width, surface_.height);
-    glBindVertexArray(vao_);
+    bindVertexArray(vao_);
 }
 
 void Display::present(unsigned framebuffer) {
@@ -390,7 +418,7 @@ void Display::present(unsigned framebuffer) {
     const bool deferredClear = hasBezelArea && backdropMode_ == Backdrop::Neon && backgroundPass_;
     if (!deferredClear)
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-    glBindVertexArray(vao_);
+    bindVertexArray(vao_);
     // Core/startup draws use colour and extra texture attributes. Presentation
     // uses only position/UV; don't retain enabled arrays from a released VBO.
     for (unsigned attribute = 2; attribute < 5; ++attribute)
@@ -427,13 +455,14 @@ void Display::present(unsigned framebuffer) {
     if (live || deferredClear) {
         // The live pass owns its state until this handoff. Establish the known
         // composition state instead of asking the driver to restore a snapshot.
-        glBindVertexArray(vao_);
+        bindVertexArray(vao_);
         for (unsigned attribute = 2; attribute < 5; ++attribute)
             glDisableVertexAttribArray(attribute);
         glDisable(GL_SCISSOR_TEST);
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_STENCIL_TEST);
-        glDisable(GL_RASTERIZER_DISCARD);
+        if (neon::gl::caps().gl3)
+            glDisable(GL_RASTERIZER_DISCARD);
         glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE);
         glDisable(GL_SAMPLE_COVERAGE);
         glDisable(GL_BLEND);
@@ -445,7 +474,7 @@ void Display::present(unsigned framebuffer) {
         glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
         glBlendFuncSeparate(GL_ONE, GL_ZERO, GL_ONE, GL_ZERO);
         for (unsigned unit = 0; unit < 3; ++unit) {
-            if (glad_glBindSampler)
+            if (neon::gl::caps().samplers)
                 glBindSampler(unit, 0);
             glActiveTexture(GL_TEXTURE0 + unit);
             glBindTexture(GL_TEXTURE_2D, 0);
@@ -456,7 +485,7 @@ void Display::present(unsigned framebuffer) {
 #ifndef MINO_NO_PRESENTATION_FILTERS
     const bool procedural = backdropMode_ == Backdrop::Plasma;
     if (hasBezelArea && !live && (procedural || (backdropMode_ == Backdrop::Image && bezelTex_))) {
-        glBindVertexArray(vao_);
+        bindVertexArray(vao_);
         glUseProgram(presentProg_);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, procedural ? colorTex_ : bezelTex_);
@@ -506,7 +535,7 @@ void Display::present(unsigned framebuffer) {
     }
 #endif
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-    glBindVertexArray(vao_);
+    bindVertexArray(vao_);
     glUseProgram(presentProg_);
     glActiveTexture(GL_TEXTURE0);
     glUniform1i(uTex_, 0);

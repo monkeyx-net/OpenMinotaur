@@ -17,6 +17,7 @@
 #include "native_view.h"
 #include "neon/backend_setup.h"
 #include "neon/controller_session.h"
+#include "neon/gl_caps.h"
 #include "neon_audio.h"
 #include "neon_modules.h"
 #include "neon_resources.h"
@@ -1231,9 +1232,7 @@ class GridrunnerCore final : public Core {
         const auto *atlas = device_.literal(0);
         if (!atlas)
             return;
-        GLint read = 0, draw = 0;
-        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
-        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+        const auto framebuffers = neon::gl::FramebufferBinding::current();
         GLuint fbo = 0;
         glGenFramebuffers(1, &fbo);
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
@@ -1254,8 +1253,7 @@ class GridrunnerCore final : public Core {
             }
         } else
             host_->log("Gridrunner: button highlight atlas capture unavailable");
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, unsigned(read));
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, unsigned(draw));
+        framebuffers.restore();
         glDeleteFramebuffers(1, &fbo);
     }
     void updateButtonArt() {
