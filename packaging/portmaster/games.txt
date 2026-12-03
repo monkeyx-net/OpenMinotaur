@@ -1,0 +1,12 @@
+# One line per PortMaster port: id|title
+# The id is the MINO_STANDALONE_GAME name, the port folder and the binary name.
+minotron|Minotron 2112
+minorescue|Minotaur Rescue
+goatup|Goat Up
+minos|Caverns of Minos
+gridrunner|Gridrunner
+gridrunner-classic|Gridrunner Classic
+fiveaday|Five a Day
+superoxwars|Super Ox Wars
+deflex|Deflex
+goatup2|Goat Up 2

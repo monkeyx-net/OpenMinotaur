@@ -1,5 +1,6 @@
 #!/bin/bash
-# PortMaster launcher for OpenMinotaur Gridrunner (SDL2, native OpenGL ES).
+# PortMaster launcher for OpenMinotaur @TITLE@ (SDL2, native OpenGL ES).
+# Generated from packaging/portmaster/launcher.sh.in by build.sh.
 
 XDG_DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
 
@@ -17,9 +18,9 @@ source "$controlfolder/control.txt"
 [ -f "${controlfolder}/mod_${CFW_NAME}.txt" ] && source "${controlfolder}/mod_${CFW_NAME}.txt"
 get_controls
 
-GAMEDIR="/$directory/ports/gridrunner"
+GAMEDIR="/$directory/ports/@GAME@"
 CONFDIR="$GAMEDIR/conf"
-BINARY="gridrunner.${DEVICE_ARCH}"
+BINARY="@GAME@.${DEVICE_ARCH}"
 
 mkdir -p "$CONFDIR"
 cd "$GAMEDIR" || exit 1

@@ -1,7 +1,10 @@
 # OpenMinotaur on PortMaster
 
-Standalone OpenMinotaur games for PortMaster handhelds. They use SDL2 and
-render with the device's own OpenGL ES driver, so gl4es is not needed.
+Standalone OpenMinotaur games for PortMaster handhelds: Minotron 2112,
+Minotaur Rescue, Goat Up, Caverns of Minos, Gridrunner, Gridrunner Classic,
+Five a Day, Super Ox Wars, Deflex and Goat Up 2. Each is its own port. They
+use SDL2 and render with the device's own OpenGL ES driver, so gl4es is not
+needed.
 
 ## Graphics
 
@@ -23,7 +26,8 @@ launch script.
 
 ## Saves
 
-Scores, achievements and settings are stored in `gridrunner/conf/`.
+Scores, achievements and settings are stored in each port's `conf/` folder,
+for example `gridrunner/conf/`.
 
 ## Environment variables
 
@@ -35,12 +39,22 @@ Scores, achievements and settings are stored in `gridrunner/conf/`.
 
 ## Building
 
-Run `packaging/portmaster/build.sh` on an aarch64 Linux system; see the
-comments in that script. CMake options used:
+Run `packaging/portmaster/build.sh` on an aarch64 Linux system to build every
+game, or name games to build only those (`build.sh gridrunner deflex`); see the
+comments in that script. Each game gets `dist/portmaster/<game>.zip`. The list
+of games and their titles is `games.txt`; launch scripts are generated from
+`launcher.sh.in`. CMake options used:
 
-- `MINO_STANDALONE_GAME=gridrunner`: build one game.
+- `MINO_STANDALONE_GAME=all`: build every standalone game (or name one).
 - `MINO_SDL2=ON`: use the SDL2 shell (`platform/sdl2/`) instead of SDL3.
 - `MINO_GLES2` (on by default with `MINO_SDL2`): allow the ES 2.0 fallback.
 
 SDL2 needs to be 2.24 or newer at build time. At runtime, the SDL2 that ships
 with the firmware is used.
+
+## Redistribution
+
+The packages embed the original game assets, which remain copyright
+Llamasoft Ltd. The OpenMinotaur README notes that inclusion in that project is
+not a general asset-reuse licence, so check with the rights holder before
+submitting these ports to a public PortMaster repository.
