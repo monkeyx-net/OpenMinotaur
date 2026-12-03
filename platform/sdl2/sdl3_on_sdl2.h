@@ -97,7 +97,7 @@ struct MinoAudioSpec {
 };
 struct MinoAudioStream;
 typedef void(SDLCALL *MinoAudioStreamCallback)(void *userdata, MinoAudioStream *stream,
-                                                int additional_amount, int total_amount);
+                                               int additional_amount, int total_amount);
 
 // ---------------------------------------------------------------- gamepad --
 enum MinoGamepadButtonLabel {
@@ -216,7 +216,7 @@ inline bool glMakeCurrent(SDL_Window *window, SDL_GLContext context) {
 // Audio: SDL3 device streams, fed from SDL2's pull callback.
 #define SDL_AUDIO_F32 AUDIO_F32SYS
 #define SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK 0xFFFFFFFFu
-#define SDL_OpenAudioDeviceStream(dev, spec, cb, user)                                           \
+#define SDL_OpenAudioDeviceStream(dev, spec, cb, user)                                             \
     mino_sdl2::openAudioDeviceStream(dev, spec, cb, user)
 #define SDL_PutAudioStreamData(s, buf, len) mino_sdl2::putAudioStreamData(s, buf, len)
 #define SDL_ResumeAudioStreamDevice(s) mino_sdl2::resumeAudioStreamDevice(s)
@@ -266,12 +266,10 @@ inline bool glMakeCurrent(SDL_Window *window, SDL_GLContext context) {
 #define SDL_GAMEPAD_TYPE_PS4 SDL_CONTROLLER_TYPE_PS4
 #define SDL_GAMEPAD_TYPE_PS5 SDL_CONTROLLER_TYPE_PS5
 #define SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO
-#define SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT                                             \
-    SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_LEFT
-#define SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT                                            \
+#define SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_LEFT
+#define SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT                                              \
     SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT
-#define SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR                                             \
-    SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR
+#define SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR
 #define SDL_GAMEPAD_BUTTON_LABEL_A MINO_LABEL_A
 #define SDL_GAMEPAD_BUTTON_LABEL_B MINO_LABEL_B
 #define SDL_GAMEPAD_BUTTON_LABEL_X MINO_LABEL_X
@@ -297,7 +295,7 @@ inline bool glMakeCurrent(SDL_Window *window, SDL_GLContext context) {
 #define SDL_CreateDirectory(path) mino_sdl2::createDirectory(path)
 
 // SDL2 has no native file dialog: the request completes with no selection.
-#define SDL_ShowOpenFileDialog(cb, user, win, filters, nfilters, location, many)                 \
+#define SDL_ShowOpenFileDialog(cb, user, win, filters, nfilters, location, many)                   \
     (cb)(user, nullptr, -1)
 
 #endif // MINO_SDL3_ON_SDL2_IMPLEMENTATION

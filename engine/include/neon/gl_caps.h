@@ -14,13 +14,13 @@
 namespace neon::gl {
 
 struct Caps {
-    bool es = false;            // OpenGL ES context
-    bool es2 = false;           // OpenGL ES 2.x: no GL 3 / ES 3 entry points or enums
-    bool npot = true;           // REPEAT/mipmaps on non-power-of-two textures
+    bool es = false;  // OpenGL ES context
+    bool es2 = false; // OpenGL ES 2.x: no GL 3 / ES 3 entry points or enums
+    bool npot = true; // REPEAT/mipmaps on non-power-of-two textures
     bool packedDepthStencil = true;
-    bool vertexArrays = true;   // glGenVertexArrays & co. are usable
-    bool samplers = true;       // glBindSampler is usable
-    bool gl3 = true;            // READ/DRAW framebuffer targets, PBO targets, sized formats
+    bool vertexArrays = true; // glGenVertexArrays & co. are usable
+    bool samplers = true;     // glBindSampler is usable
+    bool gl3 = true;          // READ/DRAW framebuffer targets, PBO targets, sized formats
 };
 
 inline Caps &capsStorage() {
@@ -51,7 +51,8 @@ inline const Caps &refreshGLCaps() {
     }
     if (caps.es2) {
         caps.gl3 = false;
-        caps.npot = hasExtension("GL_OES_texture_npot") || hasExtension("GL_ARB_texture_non_power_of_two");
+        caps.npot =
+            hasExtension("GL_OES_texture_npot") || hasExtension("GL_ARB_texture_non_power_of_two");
         caps.packedDepthStencil = hasExtension("GL_OES_packed_depth_stencil");
         caps.vertexArrays = false;
         caps.samplers = false;

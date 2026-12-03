@@ -210,16 +210,16 @@ bool Display::init(bool glES) {
     int red = 0, green = 0, blue = 0, encoding = 0, type = 0;
     // ES 2.0 cannot query the window framebuffer's attachments.
     if (caps.gl3) {
-    glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, attachment,
-                                          GL_FRAMEBUFFER_ATTACHMENT_RED_SIZE, &red);
-    glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, attachment,
-                                          GL_FRAMEBUFFER_ATTACHMENT_GREEN_SIZE, &green);
-    glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, attachment,
-                                          GL_FRAMEBUFFER_ATTACHMENT_BLUE_SIZE, &blue);
-    glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, attachment,
-                                          GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING, &encoding);
-    glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, attachment,
-                                          GL_FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE, &type);
+        glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, attachment,
+                                              GL_FRAMEBUFFER_ATTACHMENT_RED_SIZE, &red);
+        glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, attachment,
+                                              GL_FRAMEBUFFER_ATTACHMENT_GREEN_SIZE, &green);
+        glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, attachment,
+                                              GL_FRAMEBUFFER_ATTACHMENT_BLUE_SIZE, &blue);
+        glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, attachment,
+                                              GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING, &encoding);
+        glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, attachment,
+                                              GL_FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE, &type);
     }
     directCRT_ = red == 8 && green == 8 && blue == 8 && encoding == GL_LINEAR &&
                  type == GL_UNSIGNED_NORMALIZED;
@@ -319,8 +319,7 @@ void Display::createSurface(int w, int h) {
         // GL_OES_packed_depth_stencil: one buffer, attached to both points.
         glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, w, h);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRb_);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
-                                  depthRb_);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, depthRb_);
     } else {
         glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, w, h);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRb_);
